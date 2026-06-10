@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#312e81">
+<title>감정온도계</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Noto Sans KR', sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.card {
+  background: rgba(255,255,255,0.97);
+  border-radius: 28px;
+  padding: 28px 24px 24px;
+  width: 100%;
+  max-width: 400px;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.35);
+  position: relative;
+  overflow: hidden;
+}
+
+/* pixel shimmer top border */
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 4px;
+  background: repeating-linear-gradient(90deg,
+    #f093fb 0px, #f093fb 8px,
+    #667eea 8px, #667eea 16px,
+    #ffeaa7 16px, #ffeaa7 24px,
+    #fd79a8 24px, #fd79a8 32px);
+  image-rendering: pixelated;
+}
+
+.title {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 13px;
+  color: #5a3d8a;
+  text-align: center;
+  margin-bottom: 4px;
+  margin-top: 6px;
+  letter-spacing: 0px;
+}
+
+.subtitle {
+  text-align: center;
+  font-size: 12px;
+  color: #aaa;
+  margin-bottom: 20px;
+}
+
+/* ── 감정 카드 ── */
+.emotion-card {
+  border-radius: 20px;
+  padding: 18px 16px 14px;
+  margin-bottom: 22px;
+  text-align: center;
+  transition: background 0.5s ease;
+  background: linear-gradient(135deg, #fdcb6e, #ffeaa7);
+  position: relative;
+  overflow: hidden;
+}
+
+.emotion-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 2px,
+    transparent 2px, transparent 8px
+  );
+  pointer-events: none;
+}
+
+.emotion-emoji {
+  font-size: 56px;
+  display: block;
+  margin-bottom: 8px;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));
+  animation: emoBounce 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes emoBounce {
+  from { transform: translateY(0) scale(1); }
+  to   { transform: translateY(-8px) scale(1.06); }
+}
+
+.emotion-name {
+  font-size: 26px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 2px 2px 6px rgba(0,0,0,0.25);
+  letter-spacing: -0.5px;
+}
+
+.emotion-desc {
+  font-size: 12px;
+  color: rgba(255,255,255,0.92);
+  margin-top: 4px;
+}
+
+.temp-badge {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 32px;
+  color: #fff;
+  margin-top: 8px;
+  text-shadow: 3px 3px 0 rgba(0,0,0,0.2);
+  display: block;
+}
+
+/* ── 온도계 + 존 목록 ── */
+.thermo-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px;
+}
+
+/* 틱 레이블 (왼쪽) */
+.tick-labels {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: space-between;
+  height: 260px;
+  padding-bottom: 2px;
+}
+
+.tick-label {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 7px;
+  color: #bbb;
+  text-align: right;
+  line-height: 1;
+}
+
+/* 온도계 본체 */
+.thermo-wrap {
+  position: relative;
+  width: 52px;
+  height: 310px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.thermo-tube {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  top: 0;
+  bottom: 44px;
+  border: 3px solid #d0d0d0;
+  border-radius: 14px 14px 0 0;
+  background: rgba(220,230,255,0.25);
+  overflow: hidden;
+}
+
+/* 광택 */
+.thermo-tube::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 5px;
+  width: 5px;
+  bottom: 0;
+  background: rgba(255,255,255,0.55);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.mercury-fill {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  transition: height 0.12s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background 0.45s ease;
+  border-radius: 0 0 0 0;
+}
+
+/* 존 색상 줄무늬 (배경 가이드) */
+.tube-zones {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column-reverse;
+  opacity: 0.12;
+}
+
+.tube-zone-band {
+  flex: 1;
+}
+
+.thermo-bulb {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 3px solid #d0d0d0;
+  transition: background 0.45s ease, box-shadow 0.45s ease;
+  box-shadow: inset -4px -4px 8px rgba(0,0,0,0.18),
+              inset 3px 3px 6px rgba(255,255,255,0.4);
+}
+
+/* 틱 눈금 (오른쪽) */
+.thermo-ticks {
+  position: absolute;
+  right: -1px;
+  top: 0;
+  bottom: 44px;
+}
+
+.tick-mark {
+  position: absolute;
+  right: 0;
+  height: 2px;
+  background: #ccc;
+  transform: translateY(50%);
+}
+
+/* 존 목록 (오른쪽) */
+.zone-list {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  height: 260px;
+  justify-content: space-between;
+}
+
+.zone-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: transform 0.2s, opacity 0.3s, background 0.3s;
+  opacity: 0.4;
+  background: transparent;
+}
+
+.zone-item.active {
+  opacity: 1;
+  transform: translateX(-4px);
+  background: rgba(0,0,0,0.04);
+}
+
+.zone-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+
+.zone-texts {}
+.zone-emo { font-size: 12px; }
+.zone-name-txt {
+  font-size: 11px;
+  font-weight: 700;
+  color: #333;
+  line-height: 1.3;
+}
+.zone-range-txt {
+  font-size: 9px;
+  color: #aaa;
+}
+
+/* 드래그 힌트 */
+.drag-hint {
+  text-align: center;
+  font-size: 10px;
+  color: #ccc;
+  margin-top: 14px;
+  font-family: 'Press Start 2P', monospace;
+}
+
+/* 파티클 캔버스 */
+#particleCanvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* 데코 별 */
+.deco {
+  position: absolute;
+  font-size: 13px;
+  pointer-events: none;
+  animation: decoFloat 2.5s ease-in-out infinite alternate;
+}
+.deco:nth-child(2) { animation-delay: 0.7s; }
+.deco:nth-child(3) { animation-delay: 1.4s; }
+
+@keyframes decoFloat {
+  from { transform: translateY(0) rotate(-10deg); opacity: 0.7; }
+  to   { transform: translateY(-8px) rotate(10deg); opacity: 1; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="particleCanvas"></canvas>
+
+<div class="card">
+  <div class="deco" style="top:16px;left:18px">⭐</div>
+  <div class="deco" style="top:16px;right:18px">✨</div>
+  <div class="deco" style="top:56px;right:10px">🌟</div>
+
+  <div class="title">감정온도계</div>
+  <div class="subtitle">지금 내 마음의 온도는? 🌡️</div>
+
+  <!-- 감정 카드 -->
+  <div class="emotion-card" id="emotionCard">
+    <span class="emotion-emoji" id="emoEmoji">☀️</span>
+    <div class="emotion-name" id="emoName">보통</div>
+    <div class="emotion-desc" id="emoDesc">균형 잡힌 상태예요</div>
+    <span class="temp-badge" id="tempBadge">50°</span>
+  </div>
+
+  <!-- 온도계 영역 -->
+  <div class="thermo-row">
+
+    <!-- 왼쪽 틱 레이블 -->
+    <div class="tick-labels">
+      <div class="tick-label">0°</div>
+      <div class="tick-label">20°</div>
+      <div class="tick-label">40°</div>
+      <div class="tick-label">60°</div>
+      <div class="tick-label">80°</div>
+      <div class="tick-label">100°</div>
+    </div>
+
+    <!-- 온도계 -->
+    <div class="thermo-wrap" id="thermoWrap">
+      <div class="thermo-tube" id="thermoTube">
+        <!-- 존 가이드 배경 -->
+        <div class="tube-zones">
+          <div class="tube-zone-band" style="background:#74b9ff"></div>
+          <div class="tube-zone-band" style="background:#00b894"></div>
+          <div class="tube-zone-band" style="background:#fdcb6e"></div>
+          <div class="tube-zone-band" style="background:#e17055"></div>
+          <div class="tube-zone-band" style="background:#d63031"></div>
+        </div>
+        <div class="mercury-fill" id="mercuryFill"></div>
+      </div>
+      <!-- 틱 눈금 -->
+      <div class="thermo-ticks" id="thermoTicks"></div>
+      <div class="thermo-bulb" id="thermoBulb"></div>
+    </div>
+
+    <!-- 오른쪽 존 목록 -->
+    <div class="zone-list" id="zoneList"></div>
+
+  </div>
+
+  <div class="drag-hint">↕ DRAG</div>
+</div>
+
+<script>
+/* ── 데이터 ── */
+const ZONES = [
+  {
+    min: 0,  max: 20,
+    emoji: '🧊', name: '무감각', desc: '차갑고 고요한 상태예요',
+    color: '#74b9ff', color2: '#a29bfe',
+    mercury: 'linear-gradient(to top, #74b9ff, #a29bfe)',
+    bulb: '#74b9ff',
+  },
+  {
+    min: 20, max: 40,
+    emoji: '💧', name: '차분함', desc: '안정되고 평화로운 상태예요',
+    color: '#00b894', color2: '#55efc4',
+    mercury: 'linear-gradient(to top, #00b894, #55efc4)',
+    bulb: '#00b894',
+  },
+  {
+    min: 40, max: 60,
+    emoji: '☀️', name: '보통',   desc: '균형 잡힌 상태예요',
+    color: '#fdcb6e', color2: '#ffeaa7',
+    mercury: 'linear-gradient(to top, #fdcb6e, #ffeaa7)',
+    bulb: '#fdcb6e',
+  },
+  {
+    min: 60, max: 80,
+    emoji: '🔥', name: '흥분',   desc: '에너지가 넘치는 상태예요',
+    color: '#e17055', color2: '#fd79a8',
+    mercury: 'linear-gradient(to top, #e17055, #fd79a8)',
+    bulb: '#e17055',
+  },
+  {
+    min: 80, max: 101,
+    emoji: '💥', name: '격렬함', desc: '뜨겁고 강렬한 상태예요',
+    color: '#d63031', color2: '#ff7675',
+    mercury: 'linear-gradient(to top, #b71c1c, #e17055)',
+    bulb: '#d63031',
+  },
+];
+
+/* ── DOM ── */
+const thermoWrap  = document.getElementById('thermoWrap');
+const thermoTube  = document.getElementById('thermoTube');
+const mercuryFill = document.getElementById('mercuryFill');
+const thermoBulb  = document.getElementById('thermoBulb');
+const emotionCard = document.getElementById('emotionCard');
+const emoEmoji    = document.getElementById('emoEmoji');
+const emoName     = document.getElementById('emoName');
+const emoDesc     = document.getElementById('emoDesc');
+const tempBadge   = document.getElementById('tempBadge');
+const thermoTicks = document.getElementById('thermoTicks');
+const zoneListEl  = document.getElementById('zoneList');
+
+/* ── 틱 눈금 생성 ── */
+[0, 20, 40, 60, 80, 100].forEach(v => {
+  const t = document.createElement('div');
+  t.className = 'tick-mark';
+  t.style.bottom = v + '%';
+  t.style.width   = (v % 40 === 0) ? '8px' : '5px';
+  thermoTicks.appendChild(t);
+});
+
+/* ── 존 목록 생성 ── */
+ZONES.forEach((z, i) => {
+  const item = document.createElement('div');
+  item.className = 'zone-item';
+  item.id = 'zi' + i;
+  item.innerHTML = `
+    <div class="zone-dot" style="background:${z.color}"></div>
+    <div class="zone-texts">
+      <div class="zone-name-txt">${z.emoji} ${z.name}</div>
+      <div class="zone-range-txt">${z.min}~${z.max === 101 ? 100 : z.max}°</div>
+    </div>
+  `;
+  item.addEventListener('click', () => applyTemp((z.min + Math.min(z.max, 100)) / 2));
+  zoneListEl.appendChild(item);
+});
+
+/* ── 상태 ── */
+let temp       = 50;
+let prevZoneI  = 2;
+let dragging   = false;
+
+/* ── 핵심: 온도 적용 ── */
+function applyTemp(t) {
+  temp = Math.max(0, Math.min(100, t));
+
+  const pct  = temp / 100;
+  const zone = ZONES.find(z => temp >= z.min && temp < z.max) || ZONES[4];
+  const zi   = ZONES.indexOf(zone);
+
+  /* 수은 */
+  mercuryFill.style.height     = (pct * 100) + '%';
+  mercuryFill.style.background = zone.mercury;
+  thermoBulb.style.background  = zone.bulb;
+  thermoBulb.style.boxShadow   =
+    `inset -4px -4px 8px rgba(0,0,0,0.18),
+     inset 3px 3px 6px rgba(255,255,255,0.4),
+     0 0 ${Math.round(pct * 20)}px ${zone.color}88`;
+
+  /* 감정 카드 */
+  emoEmoji.textContent = zone.emoji;
+  emoName.textContent  = zone.name;
+  emoDesc.textContent  = zone.desc;
+  tempBadge.textContent = Math.round(temp) + '°';
+  emotionCard.style.background =
+    `linear-gradient(135deg, ${zone.color}, ${zone.color2})`;
+
+  /* 존 목록 하이라이트 */
+  ZONES.forEach((_, i) => {
+    document.getElementById('zi' + i).classList.toggle('active', i === zi);
+  });
+
+  /* 존 변경 시 파티클 */
+  if (zi !== prevZoneI) {
+    burst(zone.color);
+    prevZoneI = zi;
+  }
+}
+
+/* ── 드래그: Y → 온도 변환 ── */
+function yToTemp(clientY) {
+  const rect  = thermoTube.getBoundingClientRect();
+  const ratio = 1 - (clientY - rect.top) / rect.height;
+  return ratio * 100;
+}
+
+thermoWrap.addEventListener('mousedown', e => {
+  dragging = true;
+  applyTemp(yToTemp(e.clientY));
+  e.preventDefault();
+});
+document.addEventListener('mousemove', e => {
+  if (dragging) applyTemp(yToTemp(e.clientY));
+});
+document.addEventListener('mouseup', () => { dragging = false; });
+
+thermoWrap.addEventListener('touchstart', e => {
+  dragging = true;
+  applyTemp(yToTemp(e.touches[0].clientY));
+  e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchmove', e => {
+  if (dragging) applyTemp(yToTemp(e.touches[0].clientY));
+  e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', () => { dragging = false; });
+
+/* ── 파티클 ── */
+const canvas = document.getElementById('particleCanvas');
+const ctx    = canvas.getContext('2d');
+let particles = [];
+
+function resizeCanvas() {
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+function burst(color) {
+  const r   = thermoBulb.getBoundingClientRect();
+  const cx  = r.left + r.width  / 2;
+  const cy  = r.top  + r.height / 2;
+  for (let i = 0; i < 24; i++) {
+    const angle = (Math.PI * 2 * i) / 24;
+    const speed = 2 + Math.random() * 5;
+    particles.push({
+      x: cx, y: cy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 1,
+      r: 4 + Math.random() * 6,
+      color,
+      life: 1,
+      decay: 0.025 + Math.random() * 0.025,
+    });
+  }
+}
+
+(function loop() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles = particles.filter(p => p.life > 0);
+  for (const p of particles) {
+    ctx.save();
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle   = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    p.x  += p.vx;
+    p.y  += p.vy;
+    p.vy += 0.15;
+    p.r  *= 0.96;
+    p.life -= p.decay;
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ── 초기화 ── */
+applyTemp(50);
+</script>
+</body>
+</html>
